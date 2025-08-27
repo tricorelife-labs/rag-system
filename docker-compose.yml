@@ -1,0 +1,162 @@
+version: '3.8'
+
+services:
+  # Qdrant Vector Database
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: rag-qdrant
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_storage:/qdrant/storage:z
+    environment:
+      - QDRANT__SERVICE__GRPC_PORT=6334
+      - QDRANT__SERVICE__HTTP_PORT=6333
+      - QDRANT__LOG_LEVEL=INFO
+    restart: unless-stopped
+    networks:
+      - rag-network
+
+  # Fluvio Message Queue
+  fluvio:
+    image: infinyon/fluvio:latest
+    container_name: rag-fluvio
+    ports:
+      - "9003:9003"
+    command: ["cluster", "run", "--local"]
+    volumes:
+      - fluvio_data:/var/lib/fluvio
+    restart: unless-stopped
+    networks:
+      - rag-network
+
+  # Backend API Service
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      cache_from:
+        - ghcr.io/${GITHUB_REPOSITORY:-rag-system}/backend:latest
+    image: ghcr.io/${GITHUB_REPOSITORY:-rag-system}/backend:${VERSION:-latest}
+    container_name: rag-backend
+    ports:
+      - "8080:8080"
+    depends_on:
+      - qdrant
+      - fluvio
+    environment:
+      - BIND_ADDR=0.0.0.0:8080
+      - QDRANT_URL=http://qdrant:6333
+      - FLUVIO_ENABLED=${FLUVIO_ENABLED:-false}
+      - FLUVIO_ENDPOINT=fluvio:9003
+      - USE_EXTERNAL_API=${USE_EXTERNAL_API:-false}
+      - LLM_API_KEY=${LLM_API_KEY}
+      - MEMU_ENDPOINT=${MEMU_ENDPOINT:-http://memu:8081}
+      - RUST_LOG=info
+      - CORS_ORIGIN=http://localhost:3000
+    volumes:
+      - ./uploads:/app/uploads
+      - ./models:/app/models
+    restart: unless-stopped
+    networks:
+      - rag-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Frontend Web Application
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      cache_from:
+        - ghcr.io/${GITHUB_REPOSITORY:-rag-system}/frontend:latest
+    image: ghcr.io/${GITHUB_REPOSITORY:-rag-system}/frontend:${VERSION:-latest}
+    container_name: rag-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    environment:
+      - API_URL=http://backend:8080
+    restart: unless-stopped
+    networks:
+      - rag-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:80"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Nginx Reverse Proxy (Optional - for production)
+  nginx:
+    image: nginx:alpine
+    container_name: rag-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - frontend
+      - backend
+    restart: unless-stopped
+    networks:
+      - rag-network
+    profiles:
+      - production
+
+  # Redis Cache (Optional - for session management)
+  redis:
+    image: redis:7-alpine
+    container_name: rag-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    restart: unless-stopped
+    networks:
+      - rag-network
+    profiles:
+      - full
+
+  # PostgreSQL (Optional - for metadata storage)
+  postgres:
+    image: postgres:15-alpine
+    container_name: rag-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-raguser}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-ragpassword}
+      - POSTGRES_DB=${POSTGRES_DB:-ragdb}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      - rag-network
+    profiles:
+      - full
+
+networks:
+  rag-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+
+volumes:
+  qdrant_storage:
+    driver: local
+  fluvio_data:
+    driver: local
+  redis_data:
+    driver: local
+  postgres_data:
+    driver: local

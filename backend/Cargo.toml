@@ -1,0 +1,49 @@
+[package]
+name = "backend"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+actix-web = "4.9"
+actix-multipart = "0.7"
+actix-cors = "0.7"
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+reqwest = { workspace = true }
+futures = { workspace = true }
+async-trait = { workspace = true }
+uuid = { workspace = true }
+chrono = { workspace = true }
+
+# Fast embedding
+fastembed = "4.3"
+candle-core = "0.8"
+candle-nn = "0.8"
+candle-transformers = "0.8"
+
+# Vector database
+qdrant-client = "1.12"
+
+# Fluvio
+fluvio = "0.24"
+fluvio-future = "0.7"
+
+# LLM support - using alternative
+async-openai = "0.24"
+
+# Environment and config
+dotenv = "0.15"
+config = "0.14"
+
+# File processing
+pdf-extract = "0.7"
+regex = "1.10"
+bytes = "1.8"
+
+[dev-dependencies]
+actix-rt = "2.10"
+mockito = "1.6"

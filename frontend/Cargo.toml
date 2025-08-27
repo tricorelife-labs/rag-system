@@ -1,0 +1,42 @@
+[package]
+name = "frontend"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+dioxus = { version = "0.6", features = ["web", "router"] }
+dioxus-web = "0.6"
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+reqwest = { workspace = true }
+futures = { workspace = true }
+uuid = { workspace = true }
+chrono = { workspace = true }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = [
+    "File",
+    "FileList",
+    "FormData",
+    "HtmlInputElement",
+    "DragEvent",
+    "DataTransfer",
+    "Document",
+    "Element",
+    "HtmlElement",
+    "Window",
+    "WebSocket",
+    "MessageEvent",
+    "ErrorEvent",
+    "CloseEvent",
+] }
+gloo-file = "0.3"
+gloo-timers = "0.3"
+js-sys = "0.3"
+console_error_panic_hook = "0.1"
+tracing-wasm = "0.2"
+
+[[bin]]
+name = "frontend"
+path = "src/main.rs"

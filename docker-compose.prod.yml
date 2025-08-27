@@ -1,0 +1,118 @@
+version: '3.8'
+
+# Production overrides for docker-compose.yml
+services:
+  backend:
+    image: ghcr.io/${GITHUB_REPOSITORY}/rag-backend:${VERSION:-latest}
+    restart: always
+    environment:
+      - RUST_LOG=warn
+      - CORS_ORIGIN=https://${DOMAIN_NAME}
+    volumes:
+      - production_uploads:/app/uploads
+      - production_models:/app/models
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+        reservations:
+          cpus: '1'
+          memory: 2G
+      update_config:
+        parallelism: 1
+        delay: 10s
+        failure_action: rollback
+
+  frontend:
+    image: ghcr.io/${GITHUB_REPOSITORY}/rag-frontend:${VERSION:-latest}
+    restart: always
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+      update_config:
+        parallelism: 1
+        delay: 10s
+        failure_action: rollback
+
+  qdrant:
+    restart: always
+    volumes:
+      - production_qdrant:/qdrant/storage:z
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 8G
+        reservations:
+          cpus: '1'
+          memory: 4G
+
+  nginx:
+    profiles: []  # Enable nginx in production
+    volumes:
+      - ./nginx/production.conf:/etc/nginx/nginx.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+    ports:
+      - "80:80"
+      - "443:443"
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
+  redis:
+    profiles: []  # Enable redis in production
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 2G
+
+  postgres:
+    profiles: []  # Enable postgres in production
+    volumes:
+      - production_postgres:/var/lib/postgresql/data
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+
+volumes:
+  production_uploads:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /mnt/storage/uploads
+  
+  production_models:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /mnt/storage/models
+  
+  production_qdrant:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /mnt/storage/qdrant
+  
+  production_postgres:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /mnt/storage/postgres
