@@ -1,0 +1,61 @@
+[package]
+name = "livekit-ai-assistant"
+version = "0.1.0"
+edition = "2021"
+authors = ["Your Name"]
+description = "跨平台 LiveKit AI 助手应用"
+
+[dependencies]
+# Dioxus 核心
+dioxus = { version = "0.6", features = ["mobile"] }
+dioxus-mobile = "0.6"
+
+# LiveKit SDK
+livekit = "0.6"
+livekit-api = "0.4"
+
+# 异步运行时
+tokio = { version = "1.40", features = ["rt-multi-thread", "macros"] }
+
+# WebRTC
+webrtc = "0.11"
+
+# 序列化
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# 日志
+tracing = "0.1"
+tracing-subscriber = "0.3"
+
+# 错误处理
+anyhow = "1.0"
+thiserror = "1.0"
+
+# 平台特定
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+ndk-context = "0.1"
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc = "0.2"
+objc-foundation = "0.1"
+
+[lib]
+name = "livekit_ai_assistant"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[[bin]]
+name = "livekit-ai-assistant"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "z"     # 优化大小
+lto = true          # 链接时优化
+codegen-units = 1   # 单一代码生成单元
+strip = true        # 移除符号
+panic = "abort"     # 减小二进制大小
+
+[profile.dev]
+opt-level = 0
+debug = true
